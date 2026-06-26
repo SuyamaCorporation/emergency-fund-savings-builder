@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>緊急予備資金 Savings 目標ビルダー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-2xl mx-auto px-4 py-8">
+  <h1 class="text-2xl font-bold text-gray-800 mb-2">緊急予備資金 Savings 目標ビルダー</h1>
+  <p class="text-sm text-gray-500 mb-6">万一に備えた緊急予備資金の目標金額と達成期間を算出します。</p>
+
+  <div class="bg-white rounded-xl shadow p-6 mb-6">
+    <h2 class="text-base font-semibold text-gray-700 mb-4">月間支出・収入を入力</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1" for="fixedExp">月間固定費</label>
+        <div class="flex items-center gap-1">
+          <span class="text-gray-400 text-sm">¥</span>
+          <input id="fixedExp" type="number" min="0" value="150000" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400" aria-label="月間固定費">
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1" for="varExp">月間変動費</label>
+        <div class="flex items-center gap-1">
+          <span class="text-gray-400 text-sm">¥</span>
+          <input id="varExp" type="number" min="0" value="80000" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400" aria-label="月間変動費">
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1" for="monthlyIncome">月収（手取り）</label>
+        <div class="flex items-center gap-1">
+          <span class="text-gray-400 text-sm">¥</span>
+          <input id="monthlyIncome" type="number" min="0" value="300000" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400" aria-label="月収手取り">
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1" for="currentSavings">現在の貯蓄額</label>
+        <div class="flex items-center gap-1">
+          <span class="text-gray-400 text-sm">¥</span>
+          <input id="currentSavings" type="number" min="0" value="200000" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400" aria-label="現在の貯蓄額">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Targets -->
+  <div id="targets" class="space-y-4 mb-6"></div>
+
+  <!-- SVG Bar Chart -->
+  <div class="bg-white rounded-xl shadow p-6">
+    <h2 class="text-base font-semibold text-gray-700 mb-4">積立進捗グラフ</h2>
+    <svg id="barChart" width="100%" viewBox="0 0 560 180" aria-label="積立進捗グラフ" role="img"></svg>
+  </div>
+
+  <div class="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-xs text-yellow-800">
+    ⚠️ 免責事項：本ツールの計算結果は投資・税務アドバイスではありません。貯蓄計画の参考情報としてご利用ください。実際の家計管理は専門家にご相談ください。
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'emergencyFundBuilder_v1';
+const SCENARIOS = [
+  { months: 3, label: '3ヶ月分', color: '#3b82f6', light: '#eff6ff' },
+  { months: 6, label: '6ヶ月分', color: '#8b5cf6', light: '#f5f3ff' },
+  { months: 12, label: '12ヶ月分', color: '#06b6d4', light: '#ecfeff' },
+];
+
+function getNum(id) { return Math.max(0, parseFloat(document.getElementById(id).value) || 0); }
+
+function fmt(n) { return Math.round(n).toLocaleString('ja-JP'); }
+
+function calculate() {
+  const fixed = getNum('fixedExp');
+  const variable = getNum('varExp');
+  const income = getNum('monthlyIncome');
+  const current = getNum('currentSavings');
+  const monthlyExpense = fixed + variable;
+  const monthlySavable = Math.max(0, income - monthlyExpense);
+
+  const targets = document.getElementById('targets');
+  targets.innerHTML = SCENARIOS.map(s => {
+    const goal = monthlyExpense * s.months;
+    const remaining = Math.max(0, goal - current);
+    const months = monthlySavable > 0 ? Math.ceil(remaining / monthlySavable) : null;
+    const pct = goal > 0 ? Math.min(100, (current / goal) * 100) : 0;
+    const achieved = current >= goal;
+    return `
+      <div class="bg-white rounded-xl shadow p-5" style="border-left: 4px solid ${s.color}">
+        <div class="flex justify-between items-start mb-2">
+          <div>
+            <span class="text-sm font-semibold" style="color:${s.color}">${s.label} 緊急予備資金</span>
+            <div class="text-2xl font-bold text-gray-800 mt-0.5">¥${fmt(goal)}</div>
+          </div>
+          <div class="text-right">
+            ${achieved
+              ? '<span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">達成済み ✓</span>'
+              : `<div class="text-xs text-gray-500">不足額</div><div class="text-lg font-bold text-red-500">¥${fmt(remaining)}</div>`}
+          </div>
+        </div>
+        <div class="flex items-center gap-2 mb-1">
+          <div class="flex-1 bg-gray-200 rounded-full h-3">
+            <div class="h-3 rounded-full transition-all duration-500" style="width:${pct.toFixed(1)}%;background:${s.color}"></div>
+          </div>
+          <span class="text-xs font-bold w-10 text-right" style="color:${s.color}">${pct.toFixed(0)}%</span>
+        </div>
+        <div class="text-xs text-gray-500">
+          ${achieved
+            ? `目標達成！余剰貯蓄 ¥${fmt(current - goal)}`
+            : months !== null
+              ? `月 ¥${fmt(monthlySavable)} 積立で約 <strong>${months}ヶ月</strong>（${achieveDate(months)}）に達成`
+              : '月収が月支出以下のため積立不可。支出を見直してください。'}
+        </div>
+      </div>`;
+  }).join('');
+
+  drawBarChart(monthlyExpense, current, monthlySavable);
+  saveState();
+}
+
+function achieveDate(months) {
+  const d = new Date();
+  d.setMonth(d.getMonth() + months);
+  return `${d.getFullYear()}年${d.getMonth()+1}月`;
+}
+
+function drawBarChart(monthlyExpense, current, monthlySavable) {
+  const svg = document.getElementById('barChart');
+  const goals = SCENARIOS.map(s => ({ label: s.label, goal: monthlyExpense * s.months, color: s.color }));
+  const maxGoal = Math.max(...goals.map(g => g.goal), current, 1);
+  const W = 560, H = 160, pad = 40, barW = 100, gap = 40;
+  const chartH = H - 30;
+
+  const bars = goals.map((g, i) => {
+    const x = pad + i * (barW + gap);
+    const goalH = (g.goal / maxGoal) * chartH;
+    const currH = (Math.min(current, g.goal) / maxGoal) * chartH;
+    const goalY = H - 25 - goalH;
+    const currY = H - 25 - currH;
+    return `
+      <rect x="${x}" y="${goalY}" width="${barW}" height="${goalH}" rx="4" fill="${g.color}22" stroke="${g.color}" stroke-width="1.5"/>
+      <rect x="${x+4}" y="${currY}" width="${barW-8}" height="${currH}" rx="3" fill="${g.color}"/>
+      <text x="${x+barW/2}" y="${H-8}" text-anchor="middle" fill="#6b7280" font-size="11">${g.label}</text>
+      <text x="${x+barW/2}" y="${Math.max(10,goalY-4)}" text-anchor="middle" fill="${g.color}" font-size="10">¥${(g.goal/10000).toFixed(0)}万</text>
+    `;
+  }).join('');
+
+  svg.innerHTML = `<g>${bars}</g>
+    <text x="8" y="15" fill="#6b7280" font-size="10">目標額（外枠）・現在貯蓄（塗り）</text>`;
+}
+
+function saveState() {
+  const data = {};
+  ['fixedExp','varExp','monthlyIncome','currentSavings'].forEach(id => { data[id] = document.getElementById(id).value; });
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function loadState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    Object.entries(s).forEach(([k,v]) => { const el = document.getElementById(k); if(el) el.value = v; });
+  } catch(e) {}
+}
+
+['fixedExp','varExp','monthlyIncome','currentSavings'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calculate);
+});
+
+loadState();
+calculate();
+</script>
+</body>
+</html>
